@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Kassav Vero. • POS</title>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
@@ -18,7 +18,15 @@
       --free: #8B5CF6;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; padding: 20px; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.5; padding: 20px;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      overscroll-behavior: none;
+    }
     .container { max-width: 1400px; margin: 0 auto; }
     .header { text-align: center; margin-bottom: 24px; }
     .header h1 { font-size: 2.2rem; font-weight: 700; letter-spacing: -0.02em; }
@@ -45,7 +53,10 @@
     .price-badge { display: inline-block; font-size: 12px; padding: 4px 12px; border-radius: 30px; font-weight: 600; margin-bottom: 12px; }
     .badge-plain { background: #EDE9E0; color: #5C5544; }
     .badge-special { background: #FEF3C7; color: #92400E; }
-    .item-price { font-size: 2.1rem; font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+    .item-price { font-size: 2.1rem; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+    .item-card-minus { width: 44px; height: 44px; margin: 0 auto 8px; border: none; border-radius: 12px; background: #FFF1F1; color: var(--danger); font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s; }
+    .item-card-minus:hover { transform: scale(1.1); background: #FFE0E0; }
+    .item-card-minus:active { transform: scale(0.95); }
     .item-add-hint { font-size: 12px; color: #999; font-weight: 500; }
     .qty-row { display: flex; align-items: center; justify-content: space-between; background: #F8F7F2; border-radius: 14px; padding: 8px; }
     .qty-btn { width: 52px; height: 52px; border: none; border-radius: 12px; font-size: 26px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; }
@@ -81,6 +92,8 @@
     .po-collect-btn { background: var(--primary); color: white; }
     .po-collect-btn:hover { background: var(--primary-dark); transform: translateY(-2px); }
     .po-delete-btn { padding: 12px 20px; background: #FFF1F1; color: var(--danger); border: 1px solid #F5B8B8; border-radius: 12px; cursor: pointer; }
+    .po-pack-btn { padding: 12px 16px; background: #FEF3C7; color: #92400E; border: 1px solid #F5D98A; border-radius: 12px; cursor: pointer; font-weight: 700; white-space: nowrap; }
+    .po-pack-btn.packed { background: #D1FAE5; color: #065F46; border-color: #6EE7B7; }
     .connection-status { position: fixed; top: 20px; right: 20px; padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: 600; z-index: 1000; }
     .connection-status.online { background: #D1FAE5; color: #065F46; }
     .connection-status.offline { background: #FEE2E2; color: #991B1B; }
@@ -131,6 +144,7 @@
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
+        touch-action: pan-x;
       }
       .tabs::-webkit-scrollbar { display: none; }
       .tab {
@@ -147,7 +161,8 @@
       .item-card:hover { transform: none; box-shadow: none; }
       .item-name { font-size: 1.05rem; margin-bottom: 6px; }
       .price-badge { font-size: 10px; padding: 3px 9px; margin-bottom: 8px; }
-      .item-price { font-size: 1.5rem; margin-bottom: 4px; }
+      .item-price { font-size: 1.5rem; margin-bottom: 6px; }
+      .item-card-minus { width: 38px; height: 38px; font-size: 20px; border-radius: 10px; }
       .item-add-hint { font-size: 11px; }
       .qty-btn { width: 42px; height: 42px; font-size: 22px; border-radius: 10px; }
       .qty-btn:hover { transform: none; }
@@ -180,6 +195,7 @@
       .item-card { padding: 12px; }
       .item-name { font-size: 0.95rem; }
       .item-price { font-size: 1.3rem; }
+      .item-card-minus { width: 34px; height: 34px; font-size: 18px; }
       .order-line-qty-btn { width: 32px; height: 32px; font-size: 18px; }
     }
   </style>
@@ -483,6 +499,7 @@
           <div class="item-name">${item.name}</div>
           <span class="price-badge ${item.tier === 'plain' ? 'badge-plain' : 'badge-special'}">${item.tier}</span>
           <div class="item-price">${fmt(item.price)}</div>
+          <button class="item-card-minus" onclick="event.stopPropagation(); removeItemFromOrder('${item.id}')" aria-label="Remove one ${item.name}">−</button>
           <div class="item-add-hint">Tap to add</div>
         </div>`).join('');
     }
@@ -498,6 +515,13 @@
 
     function addItemToOrder(id) {
       order[id] = (order[id] || 0) + 1;
+      updateMenuCardQty(id);
+      renderOrder();
+    }
+
+    function removeItemFromOrder(id) {
+      if (!order[id]) return;
+      order[id] = Math.max(0, order[id] - 1);
       updateMenuCardQty(id);
       renderOrder();
     }
@@ -661,7 +685,7 @@
         if (po) { po.name = name; po.items = items; po.total = total; po.isPrepaid = isPrepaid; }
       } else {
         const nextId = preorders.length > 0 ? Math.max(...preorders.map(p => p.id)) + 1 : 1;
-        preorders.push({ id: nextId, name, items, total, collected: false, isPrepaid, priority: false, deviceId });
+        preorders.push({ id: nextId, name, items, total, collected: false, isPrepaid, priority: false, packed: false, deviceId });
       }
       savePreordersToFirebase();
       resetPoForm();
@@ -697,6 +721,16 @@
     function togglePriority(id) {
       const po = preorders.find(p => p.id === id);
       if (po) { po.priority = !po.priority; savePreordersToFirebase(); renderPoList(); }
+    }
+
+    // NEW: mark / unmark a pre-order as packed
+    function togglePacked(id) {
+      const po = preorders.find(p => p.id === id);
+      if (!po || po.collected) return;
+      po.packed = !po.packed;
+      savePreordersToFirebase();
+      renderPoList();
+      renderToBake();
     }
 
     // FIXED: refresh sales list + invoice immediately after collecting
@@ -736,16 +770,20 @@
         return;
       }
       el.innerHTML = pending.map(po => `
-        <div style="background:white; border:1px solid var(--border); border-radius:16px; padding:20px; margin-bottom:16px;">
+        <div style="background:white; border:1px solid ${po.packed ? '#6EE7B7' : 'var(--border)'}; border-radius:16px; padding:20px; margin-bottom:16px; ${po.packed ? 'background:#F0FDF4;' : ''}">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
             <div style="display:flex; align-items:center; gap:8px;"><strong style="font-size:1.1rem;">${po.name}</strong><span onclick="togglePriority(${po.id})" class="priority-star ${po.priority ? 'active' : ''}">★</span></div>
-            ${po.isPrepaid ? '<span style="background:#DBEAFE;color:#1E40AF;padding:4px 12px;border-radius:30px;font-size:12px;">Prepaid</span>' : '<span style="background:#FEF3C7;color:#92400E;padding:4px 12px;border-radius:30px;font-size:12px;">Pending</span>'}
+            <div style="display:flex; gap:6px; align-items:center;">
+              ${po.packed ? '<span style="background:#D1FAE5;color:#065F46;padding:4px 12px;border-radius:30px;font-size:12px;font-weight:700;">✓ Packed</span>' : ''}
+              ${po.isPrepaid ? '<span style="background:#DBEAFE;color:#1E40AF;padding:4px 12px;border-radius:30px;font-size:12px;">Prepaid</span>' : '<span style="background:#FEF3C7;color:#92400E;padding:4px 12px;border-radius:30px;font-size:12px;">Pending</span>'}
+            </div>
           </div>
           <div style="color:#666; margin-bottom:12px;">${po.items.map(i => `${i.name} ×${i.qty}`).join(', ')}</div>
           <div style="font-size:1.3rem; font-weight:700; color:var(--primary); margin-bottom:16px;">${fmt(po.total)}</div>
-          <div style="display:flex; gap:10px;">
-            <button onclick="editPreorder(${po.id})" style="flex:1;padding:12px;background:#64748B;color:white;border:none;border-radius:12px;cursor:pointer;">Edit</button>
-            <button onclick="collectPreorder(${po.id})" class="po-collect-btn" style="flex:1;">✓ Collect</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button onclick="editPreorder(${po.id})" style="flex:1;min-width:70px;padding:12px;background:#64748B;color:white;border:none;border-radius:12px;cursor:pointer;">Edit</button>
+            <button onclick="togglePacked(${po.id})" class="po-pack-btn${po.packed ? ' packed' : ''}" style="flex:1;min-width:90px;">${po.packed ? '↩ Unpack' : '✓ Packed'}</button>
+            <button onclick="collectPreorder(${po.id})" class="po-collect-btn" style="flex:1;min-width:90px;">✓ Collect</button>
             <button onclick="deletePreorder(${po.id})" class="po-delete-btn">✕</button>
           </div>
         </div>`).join('');
@@ -775,7 +813,7 @@
               if (qty > 0) { items.push({id: item.id, name: item.name, price: item.price, qty}); total += item.price * qty; }
             }
           });
-          if (items.length > 0) { preorders.push({ id: nextId + added, name: values[nameIndex], items, total, collected: false, isPrepaid: false, priority: false, deviceId }); added++; }
+          if (items.length > 0) { preorders.push({ id: nextId + added, name: values[nameIndex], items, total, collected: false, isPrepaid: false, priority: false, packed: false, deviceId }); added++; }
         }
         savePreordersToFirebase();
         renderPoList();
@@ -786,10 +824,11 @@
       reader.readAsText(file);
     }
 
+    // UPDATED: exclude packed pre-orders from the to-bake totals
     function renderToBake() {
       const toBake = {}; const customers = {};
       ITEMS.forEach(i => { toBake[i.id] = 0; customers[i.id] = []; });
-      preorders.filter(p => !p.collected).forEach(po => { po.items.forEach(item => { toBake[item.id] += item.qty; customers[item.id].push(po.name); }); });
+      preorders.filter(p => !p.collected && !p.packed).forEach(po => { po.items.forEach(item => { toBake[item.id] += item.qty; customers[item.id].push(po.name); }); });
       let html = '<h3 style="margin-bottom:16px; color:#92400E;">Needed Today</h3>';
       let hasItems = false;
       ITEMS.forEach(item => {
@@ -854,6 +893,7 @@
 
     // Expose functions used by inline handlers
     window.addItemToOrder = addItemToOrder;
+    window.removeItemFromOrder = removeItemFromOrder;
     window.change = change;
     window.toggleAllFree = toggleAllFree;
     window.checkout = checkout;
@@ -863,6 +903,7 @@
     window.savePreorder = savePreorder;
     window.editPreorder = editPreorder;
     window.togglePriority = togglePriority;
+    window.togglePacked = togglePacked;
     window.collectPreorder = collectPreorder;
     window.deletePreorder = deletePreorder;
     window.importCSV = importCSV;
