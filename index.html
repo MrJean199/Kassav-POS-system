@@ -16,6 +16,7 @@
       --border: #E5E0D8;
       --danger: #E24B4A;
       --free: #8B5CF6;
+      --adjust: #B45309;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -79,7 +80,9 @@
     .checkout-btn { width: 100%; padding: 18px; font-size: 1.2rem; font-weight: 700; background: var(--primary); color: white; border: none; border-radius: 16px; cursor: pointer; margin-top: 12px; transition: all 0.25s; box-shadow: 0 6px 20px rgba(29,158,117,0.35); }
     .checkout-btn:hover { background: var(--primary-dark); transform: translateY(-3px); }
     .checkout-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .panel-actions { display: flex; gap: 8px; align-items: center; }
     .clear-btn { font-size: 13px; color: var(--danger); background: none; border: none; cursor: pointer; text-decoration: underline; }
+    .adjust-btn { font-size: 13px; color: var(--adjust); background: none; border: none; cursor: pointer; text-decoration: underline; font-weight: 600; }
     .search-box { width: 100%; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; font-size: 15px; margin-bottom: 16px; }
     .priority-star { cursor: pointer; font-size: 1.4rem; color: #ccc; transition: color 0.2s; }
     .priority-star.active { color: #F59E0B; }
@@ -109,12 +112,12 @@
     .modal-overlay {
       position: fixed; top: 0; left: 0; width: 100%; height: 100%;
       background: rgba(0,0,0,0.5); display: none; align-items: center;
-      justify-content: center; z-index: 9999;
+      justify-content: center; z-index: 9999; padding: 16px;
     }
     .modal-overlay.show { display: flex; }
     .modal-box {
       background: white; padding: 32px; border-radius: 20px;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.3); max-width: 420px; width: 90%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3); max-width: 420px; width: 100%;
       text-align: center;
     }
     .modal-box h3 { font-size: 1.3rem; margin-bottom: 12px; }
@@ -126,6 +129,20 @@
     }
     .modal-cancel { background: #F1F1F1; color: #333; }
     .modal-confirm { background: var(--danger); color: white; }
+
+    /* Adjustment modal */
+    .adjust-modal-input {
+      width: 100%; padding: 16px; border: 2px solid var(--border); border-radius: 12px;
+      font-size: 1.4rem; text-align: center; font-weight: 700; margin-bottom: 12px;
+      outline: none; transition: border-color 0.2s;
+    }
+    .adjust-modal-input:focus { border-color: var(--adjust); }
+    .adjust-quick-row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; justify-content: center; }
+    .adjust-quick-btn { padding: 8px 14px; border: 1px solid var(--border); background: #F8F7F2; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .adjust-quick-btn:hover { background: #EDE9E0; }
+    .adjust-modal-label { display: block; font-size: 12px; font-weight: 600; color: #666; text-align: left; margin-bottom: 6px; }
+    .modal-actions .adjust-confirm { background: var(--adjust); color: white; }
+    .modal-actions .adjust-confirm:hover { background: #92400E; }
 
     /* ==================== MOBILE RESPONSIVENESS ==================== */
     @media (max-width: 900px) {
@@ -189,6 +206,8 @@
       #invoice-box { padding: 20px !important; border-radius: 16px !important; }
       #invoice-box > div:first-child { flex-direction: column; gap: 16px; }
       #invoice-box > div:first-child > div:last-child { text-align: left !important; }
+      .panel-actions { gap: 6px; }
+      .adjust-btn, .clear-btn { font-size: 12px; }
     }
     @media (max-width: 400px) {
       .menu-grid { grid-template-columns: 1fr 1fr; }
@@ -215,6 +234,25 @@
       <div class="modal-actions">
         <button class="modal-cancel" onclick="cancelDelete()">Cancel</button>
         <button class="modal-confirm" onclick="confirmDelete()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="adjust-modal">
+    <div class="modal-box">
+      <h3>Adjust Day Total</h3>
+      <p style="margin-bottom:16px;">Add or subtract money from today's total (e.g. tip added to bag, change removed).</p>
+      <label class="adjust-modal-label">Amount</label>
+      <input type="text" inputmode="decimal" class="adjust-modal-input" id="adjust-amount" placeholder="0.00" autocomplete="off">
+      <div class="adjust-quick-row">
+        <button type="button" class="adjust-quick-btn" onclick="setAdjustSign('+')">+ Add</button>
+        <button type="button" class="adjust-quick-btn" onclick="setAdjustSign('-')">− Subtract</button>
+      </div>
+      <label class="adjust-modal-label">Reason (optional)</label>
+      <input type="text" class="adjust-modal-input" id="adjust-reason" placeholder="e.g. tip, change given" style="font-size:1rem; font-weight:500; text-align:left; padding:14px;" autocomplete="off">
+      <div class="modal-actions" style="margin-top:8px;">
+        <button class="modal-cancel" onclick="cancelAdjust()">Cancel</button>
+        <button class="adjust-confirm" onclick="confirmAdjust()">Apply</button>
       </div>
     </div>
   </div>
@@ -255,7 +293,10 @@
           <div class="panel">
             <div class="panel-title">
               <span>Today's Sales</span>
-              <button class="clear-btn" onclick="clearSales()">Clear Day</button>
+              <div class="panel-actions">
+                <button class="adjust-btn" onclick="openAdjust()">Adjust</button>
+                <button class="clear-btn" onclick="clearSales()">Clear Day</button>
+              </div>
             </div>
             <div id="sales-list"></div>
             <div class="order-total" style="margin-top:16px;">
@@ -325,6 +366,7 @@
     const database = firebase.database();
 
     // ==================== DATA ====================
+    // NOTE: id stays 'fureen' internally so existing sales/preorders/CSV stay compatible.
     const ITEMS = [
       {id:'sweet', name:'Plain Sweet', price:7, tier:'plain'},
       {id:'salt',  name:'Salt', price:7, tier:'plain'},
@@ -333,7 +375,7 @@
       {id:'cran',  name:'Cranberry', price:8, tier:'special'},
       {id:'ginger',name:'Ginger', price:8, tier:'special'},
       {id:'Spicy',name:'Spicy', price:8, tier:'special'},
-      {id:'fureen',name:'Fureen', price:10, tier:'special'},
+      {id:'fureen',name:'Farine', price:10, tier:'special'},
     ];
 
     const FUREEN_ID = 'fureen';
@@ -349,16 +391,20 @@
     let lastKnownPoIds = new Set();
     let notificationEnabled = false;
     let pendingDeleteId = null;
+    let adjustSign = '+';
 
     const fmt = n => '$' + n.toFixed(2);
     const today = () => new Date().toLocaleDateString([], {year:'numeric', month:'long', day:'numeric'});
     const timeNow = () => new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
 
-    // Kassavas sold = all non-prepaid items EXCEPT Fureen
+    // A sale is a real item transaction (not an adjustment)
+    function isItemSale(s) { return !s.isAdjustment; }
+
+    // Kassavas sold = all non-prepaid items EXCEPT Farine
     function calculateKassavasSold() {
       let total = 0;
       sales.forEach(sale => {
-        if (sale.items && !sale.isPrepaid) {
+        if (isItemSale(sale) && sale.items && !sale.isPrepaid) {
           sale.items.forEach(item => {
             if (item.id !== FUREEN_ID) total += item.qty;
           });
@@ -367,11 +413,11 @@
       return total;
     }
 
-    // Fureen sold = all non-prepaid Fureen items
+    // Farine sold = all non-prepaid Farine items
     function calculateFureenSold() {
       let total = 0;
       sales.forEach(sale => {
-        if (sale.items && !sale.isPrepaid) {
+        if (isItemSale(sale) && sale.items && !sale.isPrepaid) {
           sale.items.forEach(item => {
             if (item.id === FUREEN_ID) total += item.qty;
           });
@@ -384,7 +430,7 @@
       const totals = {};
       ITEMS.forEach(i => totals[i.id] = 0);
       sales.forEach(sale => {
-        if (sale.items && !sale.isPrepaid) {
+        if (isItemSale(sale) && sale.items && !sale.isPrepaid) {
           sale.items.forEach(item => { totals[item.id] = (totals[item.id] || 0) + item.qty; });
         }
       });
@@ -491,6 +537,66 @@
     window.cancelDelete = cancelDelete;
     window.confirmDelete = confirmDelete;
 
+    // ====================== ADJUST FLOW (NEW) ======================
+    function openAdjust() {
+      adjustSign = '+';
+      document.getElementById('adjust-amount').value = '';
+      document.getElementById('adjust-reason').value = '';
+      document.getElementById('adjust-modal').classList.add('show');
+      setTimeout(() => document.getElementById('adjust-amount').focus(), 50);
+    }
+    function cancelAdjust() {
+      document.getElementById('adjust-modal').classList.remove('show');
+    }
+    function setAdjustSign(sign) {
+      adjustSign = sign;
+      const input = document.getElementById('adjust-amount');
+      let v = input.value.trim().replace(/^[+-]/, '');
+      input.value = sign + v;
+      input.focus();
+    }
+    function confirmAdjust() {
+      let raw = document.getElementById('adjust-amount').value.trim();
+      if (!raw) { alert('Please enter an amount.'); return; }
+
+      // Determine sign: explicit +/- in field, otherwise use selected adjustSign
+      let sign = adjustSign;
+      if (raw.startsWith('+')) { sign = '+'; raw = raw.slice(1); }
+      else if (raw.startsWith('-')) { sign = '-'; raw = raw.slice(1); }
+
+      const value = parseFloat(raw);
+      if (isNaN(value) || value <= 0) { alert('Please enter a valid positive amount.'); return; }
+
+      const signedAmount = sign === '-' ? -value : value;
+      const reason = document.getElementById('adjust-reason').value.trim();
+
+      const nextId = sales.length > 0 ? Math.max(...sales.map(s => s.id)) + 1 : 1;
+      const label = reason ? reason : (signedAmount > 0 ? 'Added to bag' : 'Removed from bag');
+
+      const adjustment = {
+        id: nextId,
+        time: timeNow(),
+        summary: `Adjustment: ${reason ? reason : (signedAmount > 0 ? 'Added to bag' : 'Removed from bag')}`,
+        total: signedAmount,
+        label: reason || (signedAmount > 0 ? 'Added to bag' : 'Removed from bag'),
+        items: [],
+        preorderId: null,
+        isPrepaid: false,
+        isAdjustment: true,
+        deviceId
+      };
+
+      sales.push(adjustment);
+      saveSalesToFirebase();
+      renderSalesList();
+      renderInvoice();
+      cancelAdjust();
+    }
+    window.openAdjust = openAdjust;
+    window.cancelAdjust = cancelAdjust;
+    window.setAdjustSign = setAdjustSign;
+    window.confirmAdjust = confirmAdjust;
+
     // ====================== POS ======================
     function renderMenu() {
       document.getElementById('menu-grid').innerHTML = ITEMS.map(item => `
@@ -586,7 +692,6 @@
       renderOrder();
     }
 
-    // FIXED: refresh sales list + invoice immediately after recording
     function recordSale(items, total, label = "", preorderId = null, isPrepaid = false) {
       const nextId = sales.length > 0 ? Math.max(...sales.map(s => s.id)) + 1 : 1;
       const summary = items.map(i => `${i.name} x${i.qty}${i.free ? ' (Free)' : ''}`).join(', ');
@@ -621,11 +726,17 @@
 
         const info = document.createElement('div');
         info.style.cssText = 'flex:1;';
+        const isAdj = s.isAdjustment;
+        const totalDisplay = isAdj
+          ? (s.total < 0 ? '-' + fmt(Math.abs(s.total)) : '+' + fmt(s.total))
+          : fmt(s.total);
+        const totalColor = isAdj ? 'var(--adjust)' : (s.isPrepaid ? '#64748B' : 'var(--primary)');
+
         info.innerHTML = `
-          <div style="font-size:12.5px; color:#888;">#${s.id} ${s.label ? '· ' + s.label : ''} • ${s.time}</div>
+          <div style="font-size:12.5px; color:#888;">#${s.id}${s.label ? ' · ' + s.label : ''} • ${s.time}${isAdj ? ' <span style="color:var(--adjust);font-weight:700;">[ADJUSTMENT]</span>' : ''}</div>
           <div style="color:#555;">${s.summary}</div>
-          <div style="font-weight:700; color:${s.isPrepaid ? '#64748B' : 'var(--primary)'}; margin-top:6px;">
-            ${s.isPrepaid ? '(Prepaid)' : fmt(s.total)}
+          <div style="font-weight:700; color:${totalColor}; margin-top:6px;">
+            ${s.isPrepaid ? '(Prepaid)' : totalDisplay}
           </div>`;
 
         const btn = document.createElement('button');
@@ -723,7 +834,6 @@
       if (po) { po.priority = !po.priority; savePreordersToFirebase(); renderPoList(); }
     }
 
-    // NEW: mark / unmark a pre-order as packed
     function togglePacked(id) {
       const po = preorders.find(p => p.id === id);
       if (!po || po.collected) return;
@@ -733,7 +843,6 @@
       renderToBake();
     }
 
-    // FIXED: refresh sales list + invoice immediately after collecting
     function collectPreorder(id) {
       const po = preorders.find(p => p.id === id);
       if (!po || po.collected) return;
@@ -824,7 +933,6 @@
       reader.readAsText(file);
     }
 
-    // UPDATED: exclude packed pre-orders from the to-bake totals
     function renderToBake() {
       const toBake = {}; const customers = {};
       ITEMS.forEach(i => { toBake[i.id] = 0; customers[i.id] = []; });
@@ -853,21 +961,52 @@
       const totalEarned = sales.reduce((a, s) => a + (s.total || 0), 0);
       const kassavasSold = calculateKassavasSold();
       const fureenSold = calculateFureenSold();
-      const txns = sales.length;
-      if (!txns) { box.innerHTML = `<p style="text-align:center; color:#888; font-size:1.1rem; padding:80px 0;">No sales recorded yet today.</p>`; return; }
+      // Count only real item transactions (not adjustments)
+      const txns = sales.filter(isItemSale).length;
+      const adjustments = sales.filter(s => s.isAdjustment);
+      if (!sales.length) { box.innerHTML = `<p style="text-align:center; color:#888; font-size:1.1rem; padding:80px 0;">No sales recorded yet today.</p>`; return; }
       const invNo = 'INV-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + String(txns).padStart(3,'0');
       let flavourRows = '';
       ITEMS.forEach(i => { const qty = flavourTotals[i.id] || 0; const earned = qty * i.price; flavourRows += `<tr style="border-bottom:1px solid #eee;"><td style="padding:12px 0; text-transform:uppercase; letter-spacing:0.02em;">${i.name}</td><td style="padding:12px 0; text-align:right;">${fmt(i.price)}</td><td style="padding:12px 0; text-align:right;">${qty}</td><td style="padding:12px 0; text-align:right; font-weight:600;">${fmt(earned)}</td></tr>`; });
-      let txRows = [...sales].reverse().map(s => `<div style="display:flex; justify-content:space-between; padding:14px 0; border-bottom:1px solid #eee;"><div><div>#${s.id} ${s.label ? '— ' + s.label : ''}</div><div style="font-size:13px; color:#666;">${s.summary}</div></div><div style="text-align:right;"><div style="font-weight:700;">${fmt(s.total)}</div><div style="font-size:12px; color:#888;">${s.time}</div></div></div>`).join('');
+
+      let txRows = [...sales].reverse().map(s => {
+        const isAdj = s.isAdjustment;
+        const totalDisplay = isAdj
+          ? (s.total < 0 ? '-' + fmt(Math.abs(s.total)) : '+' + fmt(s.total))
+          : fmt(s.total);
+        const totalColor = isAdj ? 'var(--adjust)' : '#000';
+        return `<div style="display:flex; justify-content:space-between; padding:14px 0; border-bottom:1px solid #eee;">
+          <div>
+            <div>#${s.id} ${s.label ? '— ' + s.label : ''}${isAdj ? ' <span style="color:var(--adjust);font-weight:700;font-size:12px;">[ADJUSTMENT]</span>' : ''}</div>
+            <div style="font-size:13px; color:#666;">${s.summary}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-weight:700; color:${totalColor};">${totalDisplay}</div>
+            <div style="font-size:12px; color:#888;">${s.time}</div>
+          </div>
+        </div>`;
+      }).join('');
+
+      // Adjustments summary line
+      let adjustSummary = '';
+      if (adjustments.length) {
+        const netAdj = adjustments.reduce((a, s) => a + (s.total || 0), 0);
+        adjustSummary = `<div style="display:flex; justify-content:space-between; padding:10px 0; margin-bottom:20px; font-size:0.95rem; color:var(--adjust); font-weight:600;">
+          <span>Adjustments (${adjustments.length})</span>
+          <span>${netAdj < 0 ? '-' : '+'}${fmt(Math.abs(netAdj))}</span>
+        </div>`;
+      }
+
       box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:40px; padding-bottom:30px; border-bottom:3px solid #eee;"><div><div style="font-size:2.4rem; font-weight:800; letter-spacing:-0.03em;">Kassav Vero co.</div><div style="color:#666; margin-top:4px;">Fresh baked daily</div></div><div style="text-align:right;"><div style="font-size:13px; color:#666;">Invoice</div><div style="font-size:1.3rem; font-weight:700;">${invNo}</div><div style="margin-top:12px;"><div style="font-size:13px; color:#666;">Date</div><div style="font-weight:600;">${today()}</div></div></div></div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:16px; margin-bottom:40px;">
         <div style="background:#F8F7F2; padding:20px; border-radius:16px; text-align:center;"><div style="font-size:2rem; font-weight:700;">${txns}</div><div style="color:#666;">Transactions</div></div>
         <div style="background:#F8F7F2; padding:20px; border-radius:16px; text-align:center;"><div style="font-size:2rem; font-weight:700;">${kassavasSold}</div><div style="color:#666;">Kassavas Sold</div></div>
-        <div style="background:#F8F7F2; padding:20px; border-radius:16px; text-align:center;"><div style="font-size:2rem; font-weight:700;">${fureenSold}</div><div style="color:#666;">Fureen Sold</div></div>
+        <div style="background:#F8F7F2; padding:20px; border-radius:16px; text-align:center;"><div style="font-size:2rem; font-weight:700;">${fureenSold}</div><div style="color:#666;">Farine Sold</div></div>
         <div style="background:#F8F7F2; padding:20px; border-radius:16px; text-align:center;"><div style="font-size:2rem; font-weight:700;">${preorders.filter(p=>p.collected).length}</div><div style="color:#666;">Orders fulfilled</div></div>
       </div>
       <h3 style="margin:30px 0 16px; font-size:1.1rem; color:#555;">Flavour Breakdown</h3>
       <table style="width:100%; border-collapse:collapse; margin-bottom:40px;"><thead><tr style="border-bottom:2px solid #ddd;"><th style="text-align:left; padding:10px 0; font-weight:600;">Flavour</th><th style="text-align:right; padding:10px 0; font-weight:600;">Price</th><th style="text-align:right; padding:10px 0; font-weight:600;">Qty</th><th style="text-align:right; padding:10px 0; font-weight:600;">Amount</th></tr></thead><tbody>${flavourRows}</tbody></table>
+      ${adjustSummary}
       <div style="border-top:3px solid #ddd; padding-top:24px; font-size:1.4rem; font-weight:700; display:flex; justify-content:space-between;"><span>Total Earned</span><span style="color:var(--primary);">${fmt(totalEarned)}</span></div>
       <h3 style="margin:40px 0 16px; font-size:1.1rem; color:#555;">Transaction Log</h3>
       <div>${txRows}</div>
